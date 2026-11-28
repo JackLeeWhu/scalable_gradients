@@ -1,0 +1,50 @@
+{
+  "config": {
+    "steps": 16,
+    "dt": 0.1,
+    "z0": 0.0,
+    "kappa": 1.2,
+    "mu": 0.35,
+    "sigma": 0.55,
+    "obs_var": 0.07840000000000001,
+    "n_train": 512,
+    "n_val": 96,
+    "n_test": 160,
+    "batch": 32,
+    "train_paths": 8,
+    "val_paths": 32,
+    "test_paths": 128,
+    "updates": 800,
+    "check_every": 40,
+    "lr": 0.003,
+    "seed": 2026
+  },
+  "best_step": 640,
+  "checks": {
+    "phi": {
+      "column": 8,
+      "autodiff": -6.402265105321525,
+      "finite_difference": -6.402265105442949
+    },
+    "theta": {
+      "column": 3,
+      "autodiff": -0.8119736743562904,
+      "finite_difference": -0.811973674252897
+    }
+  },
+  "test": {
+    "a": -3.9110538959503174,
+    "b": 3.9598636627197266,
+    "elbo": -7.870917320251465,
+    "raw_rmse": 0.27875715494155884,
+    "model_rmse": 0.1640792042016983,
+    "oracle_rmse": 0.1585642622390322,
+    "coverage90": 0.9378906488418579,
+    "width90": 0.6357628107070923
+  },
+  "versions": {
+    "torch": "2.7.1+cu118",
+    "numpy": "1.26.4",
+    "matplotlib": "3.10.9"
+  }
+}
