@@ -26,7 +26,9 @@ class DiagnosticMocapSDE(MocapSDE):
     def __init__(self, q_logvar: bool, observation_logvar: bool,
                  fixed_observation_std: float | None, time_input: bool,
                  max_observation_std: float | None = None,
-                 likelihood_time_average: bool = False):
+                 likelihood_time_average: bool = False,
+                 vectorized_diffusion: bool = False,
+                 time_scale: float = 1.0):
         super().__init__()
         self.q_logvar = q_logvar
         self.observation_logvar = observation_logvar
@@ -34,11 +36,16 @@ class DiagnosticMocapSDE(MocapSDE):
         self.max_observation_std = max_observation_std
         self.likelihood_time_average = likelihood_time_average
         self.time_input = time_input
+        self.vectorized_diffusion = vectorized_diffusion
+        self.time_scale = time_scale
         if not time_input:
             self.prior_net[0] = nn.Linear(6, 30)
             self.posterior_net[0] = nn.Linear(9, 30)
             for net in self.g_nets:
                 net[0] = nn.Linear(1, 30)
+
+    def t_feature(self, t: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        return super().t_feature(t / self.time_scale, y)
 
     def encode(self, xs: torch.Tensor):
         raw = self.encoder(xs[:3].permute(1, 0, 2).reshape(xs.size(1), 150))
@@ -59,6 +66,16 @@ class DiagnosticMocapSDE(MocapSDE):
         return self.prior_net(parts)
 
     def g(self, t: torch.Tensor, y: torch.Tensor):
+        if self.vectorized_diffusion:
+            inputs = torch.stack((y, self.t_feature(t, y).expand_as(y)), dim=-1) \
+                if self.time_input else y.unsqueeze(-1)
+            w1 = torch.stack([net[0].weight for net in self.g_nets])
+            b1 = torch.stack([net[0].bias for net in self.g_nets])
+            hidden = torch.nn.functional.softplus(
+                torch.einsum("bci,chi->bch", inputs, w1) + b1)
+            w2 = torch.stack([net[2].weight.squeeze(0) for net in self.g_nets])
+            b2 = torch.stack([net[2].bias.squeeze(0) for net in self.g_nets])
+            return torch.sigmoid((hidden * w2).sum(dim=-1) + b2)
         if self.time_input:
             tcol = self.t_feature(t, y)
             return torch.cat([net(torch.cat((yi, tcol), dim=1))
@@ -113,6 +130,12 @@ def main() -> None:
     parser.add_argument("--variance-warmup-iterations", type=int, default=0,
                         help="Temporarily use unit observation std, then train learned log-variance")
     parser.add_argument("--no-time-input", action="store_true")
+    parser.add_argument("--vectorized-diffusion", action="store_true",
+                        help="Compute the six scalar diffusion nets in one batched expression")
+    parser.add_argument("--time-scale", type=float, default=1.0,
+                        help="Divide the scalar time input to neural nets by this value")
+    parser.add_argument("--random-window-starts", action="store_true",
+                        help="During a length curriculum, draw a separate training start for each sequence")
     parser.add_argument("--kl-weight", type=float, default=0.1)
     parser.add_argument("--likelihood-time-average", action="store_true",
                         help="Diagnostic alternative: divide summed log likelihood by frames")
@@ -133,6 +156,10 @@ def main() -> None:
     args = parser.parse_args()
     if not 4 <= args.frames <= 300:
         raise ValueError("frames must be in [4, 300]")
+    if args.time_scale <= 0:
+        raise ValueError("time scale must be positive")
+    if args.random_window_starts and args.curriculum_start_frames is None:
+        raise ValueError("random window starts require a length curriculum")
     if args.fixed_observation_std is not None and args.fixed_observation_std <= 0:
         raise ValueError("fixed observation standard deviation must be positive")
     if args.max_observation_std is not None and args.max_observation_std <= 0:
@@ -167,7 +194,9 @@ def main() -> None:
     model = DiagnosticMocapSDE(args.q_logvar, args.observation_logvar,
                                initial_std, not args.no_time_input,
                                args.max_observation_std,
-                               args.likelihood_time_average)
+                               args.likelihood_time_average,
+                               args.vectorized_diffusion,
+                               args.time_scale)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
     scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.999)
     best_validation = float("inf")
@@ -187,7 +216,13 @@ def main() -> None:
                                    if args.anneal_iterations > 0 else 1.0)
         model.train()
         optimizer.zero_grad()
-        loss = model.loss(data["Xtr"][:length], ts[:length], weight, args.adjoint, args.dt)
+        if args.random_window_starts and length < args.frames:
+            starts = torch.randint(args.frames - length + 1, (data["Xtr"].size(1),))
+            index = starts[None, :] + torch.arange(length)[:, None]
+            train_batch = data["Xtr"][index, torch.arange(data["Xtr"].size(1))[None, :]]
+        else:
+            train_batch = data["Xtr"][:length]
+        loss = model.loss(train_batch, ts[:length], weight, args.adjoint, args.dt)
         if not torch.isfinite(loss):
             raise RuntimeError(f"Non-finite loss at step {step}")
         loss.backward()

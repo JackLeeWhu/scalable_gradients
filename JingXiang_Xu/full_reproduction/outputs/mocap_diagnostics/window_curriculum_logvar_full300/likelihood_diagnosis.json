@@ -1,0 +1,12 @@
+{
+  "run": "/Users/binbin2/Library/CloudStorage/OneDrive-CornellUniversity/Cornell/courses/ORIE 5600/project/ORIE5600_GBM_project/JingXiang_Xu/full_reproduction/outputs/mocap_diagnostics/window_curriculum_logvar_full300",
+  "frames": 300,
+  "seed": 25600,
+  "negative_log_likelihood": 30387.5625,
+  "initial_state_kl": 84.28866577148438,
+  "path_kl": 297.2005920410156,
+  "train_reconstruction_mse": 19.256877899169922,
+  "mean_observation_std": 4.069766044616699,
+  "maximum_observation_std": 20.08553695678711,
+  "mean_initial_state_std": 0.019358644261956215
+}

@@ -47,7 +47,10 @@ def main() -> None:
     model = DiagnosticMocapSDE(
         settings["q_logvar"], settings["observation_logvar"],
         settings["fixed_observation_std"], not settings["no_time_input"],
-        settings.get("max_observation_std")
+        settings.get("max_observation_std"),
+        settings.get("likelihood_time_average", False),
+        settings.get("vectorized_diffusion", False),
+        settings.get("time_scale", 1.0)
     )
     model.load_state_dict(torch.load(run / "mocap_diagnostic_checkpoint.pt",
                                      map_location="cpu", weights_only=True))

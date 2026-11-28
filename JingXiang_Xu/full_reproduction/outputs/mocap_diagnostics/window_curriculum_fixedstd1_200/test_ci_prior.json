@@ -1,0 +1,25 @@
+{
+  "frames": 300,
+  "predicted_frames": 297,
+  "test_sequences": 4,
+  "coordinates": 50,
+  "samples": 50,
+  "seed": 15600,
+  "drift": "prior",
+  "test_mse": 146.53451538085938,
+  "mc_95_percent_t_halfwidth": 2.352769359752282,
+  "mean_prediction_mse": 145.61581420898438,
+  "zero_prediction_mse": 33.67472457885742,
+  "per_sequence_mse": [
+    41.45065689086914,
+    163.44320678710938,
+    290.5826110839844,
+    90.66129302978516
+  ],
+  "horizon_blocks_mse": {
+    "frames_3_to_49": 14.526392936706543,
+    "frames_50_to_99": 66.13003540039062,
+    "frames_100_to_199": 68.63578033447266,
+    "frames_200_to_299": 326.6793212890625
+  }
+}

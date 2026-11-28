@@ -1,0 +1,124 @@
+{
+  "settings": {
+    "name": "window_curriculum_fixedstd1_200",
+    "frames": 300,
+    "iterations": 200,
+    "q_logvar": true,
+    "observation_logvar": false,
+    "fixed_observation_std": 1.0,
+    "max_observation_std": null,
+    "variance_warmup_iterations": 0,
+    "no_time_input": false,
+    "vectorized_diffusion": true,
+    "time_scale": 30.0,
+    "random_window_starts": true,
+    "kl_weight": 0.1,
+    "likelihood_time_average": false,
+    "anneal_iterations": 200,
+    "curriculum_start_frames": 30,
+    "curriculum_full_at": 300,
+    "clip_norm": 10.0,
+    "learning_rate": 0.01,
+    "observation_dt": 0.1,
+    "dt": 0.02,
+    "standardize": false,
+    "seed": 5600,
+    "validation_samples": 3,
+    "evaluation_samples": 50,
+    "adjoint": true,
+    "output_dir": "/Users/binbin2/Library/CloudStorage/OneDrive-CornellUniversity/Cornell/courses/ORIE 5600/project/ORIE5600_GBM_project/JingXiang_Xu/full_reproduction/outputs/mocap_diagnostics/window_curriculum_fixedstd1_200"
+  },
+  "distillation": {
+    "source_run": "outputs/mocap_diagnostics/window_curriculum_fixedstd1_200",
+    "teacher_samples_per_train_sequence": 16,
+    "training_pairs": 76800,
+    "iterations": 1500,
+    "batch_size": 4096,
+    "learning_rate": 0.001,
+    "validation_samples": 5,
+    "selection_rule": "Minimum prior-drift forecast MSE on validation sequences",
+    "best_step": 100,
+    "best_validation_prior_mse": 14.392925262451172,
+    "history": [
+      {
+        "step": 0,
+        "validation_prior_mse": 99.67253112792969
+      },
+      {
+        "step": 100,
+        "drift_mse": 0.5077657103538513,
+        "validation_prior_mse": 14.392925262451172
+      },
+      {
+        "step": 200,
+        "drift_mse": 0.3033667504787445,
+        "validation_prior_mse": 16.08017349243164
+      },
+      {
+        "step": 300,
+        "drift_mse": 0.23702393472194672,
+        "validation_prior_mse": 17.582500457763672
+      },
+      {
+        "step": 400,
+        "drift_mse": 0.21088097989559174,
+        "validation_prior_mse": 17.78363037109375
+      },
+      {
+        "step": 500,
+        "drift_mse": 0.17676015198230743,
+        "validation_prior_mse": 17.478591918945312
+      },
+      {
+        "step": 600,
+        "drift_mse": 0.16334065794944763,
+        "validation_prior_mse": 18.623971939086914
+      },
+      {
+        "step": 700,
+        "drift_mse": 0.14318737387657166,
+        "validation_prior_mse": 18.922809600830078
+      },
+      {
+        "step": 800,
+        "drift_mse": 0.13188953697681427,
+        "validation_prior_mse": 18.695825576782227
+      },
+      {
+        "step": 900,
+        "drift_mse": 0.1276676207780838,
+        "validation_prior_mse": 18.055789947509766
+      },
+      {
+        "step": 1000,
+        "drift_mse": 0.11986850947141647,
+        "validation_prior_mse": 17.468278884887695
+      },
+      {
+        "step": 1100,
+        "drift_mse": 0.11133196949958801,
+        "validation_prior_mse": 17.82876968383789
+      },
+      {
+        "step": 1200,
+        "drift_mse": 0.10497232526540756,
+        "validation_prior_mse": 17.936603546142578
+      },
+      {
+        "step": 1300,
+        "drift_mse": 0.10025396198034286,
+        "validation_prior_mse": 19.435752868652344
+      },
+      {
+        "step": 1400,
+        "drift_mse": 0.09558200091123581,
+        "validation_prior_mse": 18.415075302124023
+      },
+      {
+        "step": 1500,
+        "drift_mse": 0.09084630012512207,
+        "validation_prior_mse": 17.687854766845703
+      }
+    ]
+  }
+}

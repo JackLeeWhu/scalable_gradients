@@ -16,7 +16,10 @@ An earlier [Section 3 GBM gradient check](../REPORT_SECTION.md) independently ve
 | Adjoint memory mechanism | [Autograd graph growth](outputs/graph_memory_study.png) | Direct backpropagation retains a graph that grows with solver steps; the adjoint's retained forward graph remains constant in this terminal-loss experiment. This is a graph-retention measurement, not total RAM. |
 | Supplementary Figure 7 | [Six-panel numerical study](outputs/supplement_figure7_style.png) | Independent versions of Examples 1 and 3, with corrections to the supplement's inconsistent printed formulas documented in RESULTS.md. |
 | Section 7.2, Figure 5 and Supplementary Figures 8–9 | [Lorenz](outputs/lorenz_context1/latent_lorenz_figure.png), [mode check](outputs/lorenz_context1/lorenz_mode_check.png), [extended Lorenz](outputs/lorenz_context1/latent_lorenz_extended_figure.png), [GBM](outputs/latent_gbm_figure.png) | New synthetic data and independently trained latent SDEs reproduce the workflow and reconstructions. The learned Lorenz prior undercovers one of the generated data's two modes. |
-| Section 7.3, Table 2 | [Mocap forecast](outputs/mocap_full_400/mocap_prediction_posterior.png), [diagnostic forecast](outputs/mocap_diagnostics/fixedstd1_no_time_full300/mocap_prediction_posterior.png) | The data split and 297-frame evaluation were reproduced; the published test MSE of 4.03 was not. |
+| Section 7.3, Table 2 | [Corrected learned-variance forecast](outputs/mocap_diagnostics/corrected_logvar_full300/mocap_prediction_posterior.png), [diagnostic forecast](outputs/mocap_diagnostics/fixedstd1_no_time_full300/mocap_prediction_posterior.png) | The data split and 297-frame evaluation were reproduced; the published test MSE of 4.03 was not. |
+| Section 7.3 optimization extension | [Window-curriculum forecast](outputs/mocap_diagnostics/window_curriculum_logvar_full300/mocap_prediction_posterior.png), [protocol baselines](outputs/mocap_protocol_baselines.json) | Random-start training windows and a variance warmup improve the learned-variance model, but its selected checkpoint was trained on 219-frame windows; this is separate from the paper protocol. |
+| Section 7.3 fixed-variance probe | [Posterior forecast](outputs/mocap_diagnostics/window_curriculum_fixedstd1_200/mocap_prediction_posterior.png), [prior score](outputs/mocap_diagnostics/window_curriculum_fixedstd1_200/test_ci_prior.json) | The curriculum gives a 11.002 posterior MSE from a 120-frame-trained checkpoint, but the prior forecast is very poor; this is a diagnostic, not a faithful latent SDE result. |
+| Section 7.3 prior-fitting extension | [Distilled prior forecast](outputs/mocap_diagnostics/window_curriculum_fixedstd1_distilled_prior/mocap_prediction_prior.png), [fitting tradeoff](outputs/mocap_diagnostics/window_curriculum_fixedstd1_distilled_prior/prior_distillation_tradeoff.png) | Fitting the prior drift to frozen posterior trajectories reduces prior test MSE from 146.535 to 14.000; it is a separate two-stage method. |
 
 ## Data and implementation
 
@@ -52,15 +55,27 @@ python3 evaluate_synthetic.py lorenz --output-dir outputs/lorenz_context1
 python3 lorenz_mode_check.py
 ```
 
-With `data/mocap35.mat` in place, reproduce the full-length mocap baseline and the two diagnostic models:
+With `data/mocap35.mat` in place, reproduce the full-length mocap baseline, the corrected learned-variance model, and the fixed-variance diagnostics:
 
 ```bash
 python3 train_mocap_latent_sde.py --frames 300 --iterations 400 --dt 0.02 --eval-samples 50 --adjoint --device cpu --output-dir outputs/mocap_full_400
 python3 evaluate_mocap_checkpoint.py --output-dir outputs/mocap_full_400 --samples 50 --drift posterior
+python3 diagnose_mocap.py --name corrected_logvar_full300 --frames 300 --iterations 400 --q-logvar --observation-logvar --vectorized-diffusion --adjoint --evaluation-samples 50
+python3 evaluate_mocap_diagnostic.py outputs/mocap_diagnostics/corrected_logvar_full300 --samples 50 --drift posterior
+python3 inspect_mocap_likelihood.py outputs/mocap_diagnostics/corrected_logvar_full300 --diagnostic
 python3 diagnose_mocap.py --name fixedstd1_full300 --frames 300 --iterations 400 --q-logvar --fixed-observation-std 1 --adjoint --evaluation-samples 50
 python3 diagnose_mocap.py --name fixedstd1_no_time_full300 --frames 300 --iterations 400 --q-logvar --fixed-observation-std 1 --no-time-input --adjoint --evaluation-samples 50
 python3 evaluate_mocap_diagnostic.py outputs/mocap_diagnostics/fixedstd1_full300 --samples 50 --drift posterior
 python3 evaluate_mocap_diagnostic.py outputs/mocap_diagnostics/fixedstd1_no_time_full300 --samples 50 --drift posterior
+python3 diagnose_mocap.py --name window_curriculum_logvar_full300 --frames 300 --iterations 400 --q-logvar --observation-logvar --variance-warmup-iterations 200 --curriculum-start-frames 30 --curriculum-full-at 300 --random-window-starts --time-scale 30 --vectorized-diffusion --adjoint --evaluation-samples 50
+python3 evaluate_mocap_diagnostic.py outputs/mocap_diagnostics/window_curriculum_logvar_full300 --samples 50 --drift posterior
+python3 diagnose_mocap.py --name window_curriculum_fixedstd1_200 --frames 300 --iterations 200 --q-logvar --fixed-observation-std 1 --curriculum-start-frames 30 --curriculum-full-at 300 --random-window-starts --time-scale 30 --vectorized-diffusion --adjoint --evaluation-samples 50
+python3 evaluate_mocap_diagnostic.py outputs/mocap_diagnostics/window_curriculum_fixedstd1_200 --samples 50 --drift posterior
+python3 distill_mocap_prior.py outputs/mocap_diagnostics/window_curriculum_fixedstd1_200 --name window_curriculum_fixedstd1_distilled_prior --teacher-samples 16 --iterations 1500 --batch-size 4096 --validation-samples 5
+python3 evaluate_mocap_diagnostic.py outputs/mocap_diagnostics/window_curriculum_fixedstd1_distilled_prior --samples 50 --drift prior
+python3 render_mocap_prior_distillation.py
+python3 mocap_protocol_baselines.py
+python3 mocap_decoder_capacity_probe.py
 ```
 
-The full-length mocap runs select checkpoints using validation MSE, then evaluate the remaining 297 frames. The fixed-variance runs are **diagnostics**, not exact replications of the published model. Short 50-frame experiments in MOCAP_AUDIT.md are used only to identify the optimization failure; their 47-frame forecasts must not be compared with Table 2.
+The conventional full-length mocap runs select checkpoints using validation MSE, then evaluate the remaining 297 frames. Curriculum runs may select checkpoints trained on shorter windows; their outputs, the fixed-variance runs, and the independent baseline probes are **diagnostics or extensions**, not replications of the published model. Short 50-frame experiments in MOCAP_AUDIT.md are used only to identify the optimization failure; their 47-frame forecasts must not be compared with Table 2.
