@@ -1,0 +1,89 @@
+{
+  "settings": {
+    "paths": 10000,
+    "steps": [
+      128,
+      512,
+      2048,
+      8192
+    ],
+    "repeats": 3
+  },
+  "environment": {
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "matplotlib": "3.10.8",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41"
+  },
+  "query_order_max_error": 0.0,
+  "brownian_statistics": {
+    "max_covariance_error": 0.005918885049635003,
+    "max_disjoint_increment_correlation": 0.01827821946665532
+  },
+  "gbm": {
+    "exact_roundtrip_max_error": 3.1086244689504383e-15,
+    "euler_vs_stored_increment_max_error": 0.0,
+    "mu": 0.18,
+    "sigma": 0.35,
+    "x0": 1.0,
+    "steps": 256
+  },
+  "benchmark": [
+    {
+      "steps": 128,
+      "method": "stored_increments",
+      "median_seconds": 3.0465999770967755e-05,
+      "traced_peak_bytes": 2825,
+      "repeats": 3
+    },
+    {
+      "steps": 128,
+      "method": "virtual_tree",
+      "median_seconds": 0.021318148999853292,
+      "traced_peak_bytes": 3526,
+      "repeats": 3
+    },
+    {
+      "steps": 512,
+      "method": "stored_increments",
+      "median_seconds": 6.445700000767829e-05,
+      "traced_peak_bytes": 5897,
+      "repeats": 3
+    },
+    {
+      "steps": 512,
+      "method": "virtual_tree",
+      "median_seconds": 0.11762019200023133,
+      "traced_peak_bytes": 3518,
+      "repeats": 3
+    },
+    {
+      "steps": 2048,
+      "method": "stored_increments",
+      "median_seconds": 0.00026936600033877767,
+      "traced_peak_bytes": 18185,
+      "repeats": 3
+    },
+    {
+      "steps": 2048,
+      "method": "virtual_tree",
+      "median_seconds": 0.5578828560001057,
+      "traced_peak_bytes": 3470,
+      "repeats": 3
+    },
+    {
+      "steps": 8192,
+      "method": "stored_increments",
+      "median_seconds": 0.0010679110000637593,
+      "traced_peak_bytes": 67337,
+      "repeats": 3
+    },
+    {
+      "steps": 8192,
+      "method": "virtual_tree",
+      "median_seconds": 2.818624823999926,
+      "traced_peak_bytes": 3454,
+      "repeats": 3
+    }
+  ]
+}
