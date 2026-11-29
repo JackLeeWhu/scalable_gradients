@@ -109,28 +109,42 @@ class LatentSDE(nn.Module):
 
 def plot_gbm(model: LatentSDE, data: torch.Tensor, ts: torch.Tensor, output: Path):
     times = ts.cpu().numpy()
-    fig, axes = plt.subplots(3, 2, figsize=(10, 9), layout="constrained")
+    fig, axes = plt.subplots(3, 2, figsize=(11, 9), layout="constrained")
+    axes[0, 1].sharey(axes[0, 0])
+    for col in range(2):
+        # Compare the independent and shared initial states on the same scale.
+        axes[2, col].sharey(axes[1, col])
+    for ax in axes.flat:
+        ax.set(xlabel=r"Time, $t$")
+        ax.margins(x=0.02)
+        ax.grid(axis="y", alpha=0.18)
+        ax.set_axisbelow(True)
+
     for i in range(8):
         axes[0, 0].plot(times, data[i, :, 0].cpu(), lw=1)
-    axes[0, 0].set(title="Training paths (8 of 1024)", xlabel="time")
+    axes[0, 0].set(ylabel="Observed GBM value")
+    axes[0, 0].set_title("(a) Training data (8 of 1,024 paths)", loc="left", fontsize=11)
     one = data[0:1].permute(1, 0, 2).to(ts.device)
     # Appendix Figure 9 uses 512 posterior draws for its 95% contour.
     recon = model.posterior_samples(one, ts, repeats=512)[:, :, 0].cpu().numpy()
-    axes[0, 1].plot(times, one[:, 0, 0].cpu(), "k.", ms=3, label="observed")
-    axes[0, 1].plot(times, recon.mean(axis=1), color="tab:orange", label="posterior mean")
+    axes[0, 1].plot(times, one[:, 0, 0].cpu(), "k.", ms=3, label="Observed data")
+    axes[0, 1].plot(times, recon.mean(axis=1), color="tab:orange", label="Posterior mean")
     axes[0, 1].fill_between(times, *np.quantile(recon, [0.025, 0.975], axis=1),
-                            color="tab:orange", alpha=0.25, label="95% interval")
-    axes[0, 1].set(title="Posterior reconstruction", xlabel="time")
-    axes[0, 1].legend(fontsize=8)
-    for row, same in ((1, False), (2, True)):
+                            color="tab:orange", alpha=0.25, label="Pointwise 95% posterior interval")
+    axes[0, 1].set(ylabel="GBM value (observation scale)")
+    axes[0, 1].set_title("(b) Posterior reconstruction", loc="left", fontsize=11)
+    axes[0, 1].legend(loc="upper left", fontsize=8)
+    for row, same, panels in ((1, False, "cd"), (2, True, "ef")):
         obs, latent = model.prior_samples(ts, samples=8, same_initial=same)
         for i in range(8):
             axes[row, 0].plot(times, obs[:, i, 0].cpu(), lw=1)
             axes[row, 1].plot(times, latent[:, i, 0].cpu(), lw=1)
-        label = "fixed z0" if same else "independent z0"
-        axes[row, 0].set(title=f"Prior samples ({label})", xlabel="time")
-        axes[row, 1].set(title=f"Latent coordinate 1 ({label})", xlabel="time")
-    fig.savefig(output, dpi=170)
+        initial = "shared initial state" if same else "independent initial states"
+        axes[row, 0].set(ylabel="Generated GBM value")
+        axes[row, 1].set(ylabel=r"First latent coordinate, $z_{t,1}$")
+        axes[row, 0].set_title(f"({panels[0]}) Prior output ({initial})", loc="left", fontsize=11)
+        axes[row, 1].set_title(f"({panels[1]}) Latent coordinate 1 ({initial})", loc="left", fontsize=11)
+    fig.savefig(output, dpi=240)
     plt.close(fig)
 
 

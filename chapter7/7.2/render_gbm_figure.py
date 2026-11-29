@@ -23,6 +23,8 @@ def main() -> None:
     model = LatentSDE(data_dim=1, context_dim=state["context_net.weight"].shape[0])
     model.load_state_dict(state)
     model.eval()
+    # TorchSDE draws BrownianInterval entropy from NumPy.
+    np.random.seed(6600)
     torch.manual_seed(6600)
     with torch.no_grad():
         plot_gbm(model, data, ts, args.output_dir / "latent_gbm_figure.png")
