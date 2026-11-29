@@ -94,16 +94,19 @@ def main() -> None:
     sizes = {k: list(mocap[k].shape) for k in ("Xtr", "Xval", "Xtest")}
     assert sizes == {"Xtr": [16, 300, 50], "Xval": [3, 300, 50], "Xtest": [4, 300, 50]}
 
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.4), layout="constrained")
+    fig, axes = plt.subplots(1, 3, figsize=(13, 3.5), layout="constrained")
     for idx in range(8):
         axes[0].plot(gbm_ts, gbm_x[idx, :, 0], alpha=0.8)
-    axes[0].set(title="GBM: 8 of 1024 generated paths", xlabel="time", ylabel="observation")
+    axes[0].set(title="(a) GBM: 8 of 1,024 generated paths", xlabel="Time, $t$",
+                ylabel="Observed GBM value")
     for idx in range(5):
         axes[1].plot(lorenz_ts, lorenz_x[idx, :, 0], alpha=0.8)
-    axes[1].set(title="Lorenz: normalized x coordinate", xlabel="time")
+    axes[1].set(title="(b) Lorenz: 5 generated paths", xlabel="Time, $t$",
+                ylabel="Standardized Lorenz $x$")
     for idx in range(3):
-        axes[2].plot(mocap["Xtr"][0, :, idx], label=f"dim {idx+1}", lw=1)
-    axes[2].set(title="CMU mocap: one walking sequence", xlabel="frame")
+        axes[2].plot(mocap["Xtr"][0, :, idx], label=f"Coordinate {idx + 1}", lw=1)
+    axes[2].set(title="(c) CMU motion capture: one walk", xlabel="Frame index",
+                ylabel="Coordinate value (data units)")
     axes[2].legend(fontsize=8)
     fig.savefig(out / "dataset_preview.png", dpi=180)
     plt.close(fig)

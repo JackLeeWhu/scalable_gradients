@@ -24,4 +24,7 @@ python3 graph_memory_study.py
 python3 supplement_examples_1_3.py
 ```
 
+Add `--plot-only` to either `numerical_study.py` or `supplement_examples_1_3.py` to redraw
+from the archived CSVs, including the original CPU timings.
+
 [Chapter 7 overview](../README.md)

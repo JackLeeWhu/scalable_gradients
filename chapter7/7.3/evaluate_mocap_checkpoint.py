@@ -10,12 +10,12 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 from scipy.io import loadmat
 from scipy.stats import t as student_t
 import torch
 
+from plot_mocap_forecast import plot_forecast
 from train_mocap_latent_sde import MocapSDE, baseline_mse
 
 
@@ -71,21 +71,11 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / f"test_ci_{args.drift}.json").write_text(json.dumps(result, indent=2) + "\n")
     means = predictions[:, :, 0].mean(dim=1).cpu().numpy()
-    times = np.arange(test.shape[1])
-    fig, axes = plt.subplots(3, 1, figsize=(9, 7), sharex=True, layout="constrained")
-    # Show coordinates with the largest test-set variation so the plot makes
-    # the model's inability to track walking dynamics visible.
     display_dims = np.argsort(test[:, 3:].var(axis=(0, 1)))[-3:][::-1]
-    for j, ax in zip(display_dims, axes):
-        ax.plot(times, test[0, :, j], label="test sequence", lw=1.5)
-        ax.plot(times, means[:, j], label="50-sample mean prediction", lw=1.2)
-        ax.axvline(2, color="gray", ls=":")
-        ax.set_ylabel(f"coordinate {j + 1}")
-    axes[0].legend(fontsize=8)
-    axes[-1].set_xlabel("frame")
-    fig.suptitle(f"CMU subject 35, {args.drift} drift: MSE {mean:.3f} ± {half_width:.3f} (MC 95% t)")
-    fig.savefig(args.output_dir / f"mocap_prediction_{args.drift}.png", dpi=180)
-    plt.close(fig)
+    title = (f"CMU subject 35, {args.drift} drift, {test.shape[1] - 3} forecast frames\n"
+             f"Test MSE {mean:.3f} ± {half_width:.3f} (95% Monte Carlo interval)")
+    plot_forecast(test[0], means, display_dims, args.samples, title,
+                  args.output_dir / f"mocap_prediction_{args.drift}.png")
     print(json.dumps(result, indent=2))
 
 

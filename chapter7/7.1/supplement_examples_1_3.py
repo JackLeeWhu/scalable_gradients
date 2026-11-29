@@ -101,73 +101,98 @@ def solve(example: int, seed: int, batch: int, dim: int, method: str,
             "cpu_seconds": elapsed, "gradient_rmse": rmse}
 
 
+STEPS = (16, 32, 64, 128)
+EFFICIENCY_CONFIGS = (("Euler BP", "euler", False, 256),
+                      ("Milstein BP", "milstein", False, 64),
+                      ("Milstein adjoint", "milstein", True, 64))
+TOLERANCES = {1: (1e-2, 1e-3, 1e-4), 3: (1e-4, 1e-5, 1e-6)}
+
+
+def plot_results(rows, output_dir: Path) -> dict:
+    fig, axes = plt.subplots(2, 3, figsize=(13.5, 7.3), layout="constrained")
+    summary = {}
+    for row_idx, (example, atols) in enumerate(TOLERANCES.items()):
+        fixed, adaptive, efficiency = (
+            [r for r in rows if r["example"] == example and r["study"] == study]
+            for study in ("fixed", "adaptive", "efficiency")
+        )
+        left, middle, right = axes[row_idx]
+        for adjoint, label, style in ((False, "backprop", "o-"), (True, "adjoint", "s--")):
+            medians = [float(np.median([r["gradient_rmse"] ** 2 for r in fixed
+                                        if r["steps"] == n and r["adjoint"] == adjoint]))
+                       for n in STEPS]
+            left.loglog(1 / np.array(STEPS), medians, style, label=label)
+            summary[f"example{example}_{label}_median_mse"] = medians
+        left.set(xlabel=r"Step size, $\Delta t$", ylabel="Median gradient MSE",
+                 title=f"Example {example}: fixed step")
+        left.set_xticks(1 / np.array(STEPS), labels=[f"1/{n}" for n in STEPS])
+        left.tick_params(axis="x", which="minor", bottom=False, labelbottom=False)
+
+        for atol, marker in zip(atols, ("o", "s", "^")):
+            subset = [r for r in adaptive if r["atol"] == atol]
+            middle.scatter([r["total_nfe"] for r in subset],
+                           [r["gradient_rmse"] for r in subset], marker=marker,
+                           label=rf"$\mathrm{{atol}}=10^{{{round(np.log10(atol))}}}$")
+        middle.set(xlabel="Forward + backward evaluations", ylabel="Gradient RMSE",
+                   title=f"Example {example}: adaptive SRK", yscale="log")
+
+        for (label, _, _, _), marker in zip(EFFICIENCY_CONFIGS, ("o", "s", "^")):
+            measured = [r for r in efficiency if r["strategy"] == label]
+            right.scatter([r["cpu_seconds"] for r in measured],
+                          [r["gradient_rmse"] for r in measured], marker=marker, label=label)
+            summary[f"example{example}_{label}_median_cpu_seconds"] = float(
+                np.median([r["cpu_seconds"] for r in measured]))
+        right.set(xlabel="Single-process CPU time (s)", ylabel="Gradient RMSE",
+                  title=f"Example {example}: efficiency", yscale="log")
+    for panel, ax in zip("abcdef", axes.flat):
+        ax.set_title(f"({panel}) {ax.get_title()}")
+        ax.grid(alpha=0.25, which="major")
+        ax.legend(fontsize=8)
+    fig.suptitle("Gradient error against analytic references (independent Appendix Figure 7 study)")
+    fig.savefig(output_dir / "supplement_figure7_style.png", dpi=200)
+    plt.close(fig)
+    return summary
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fixed-seeds", type=int, default=8)
     parser.add_argument("--adaptive-seeds", type=int, default=3)
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--dim", type=int, default=10)
+    parser.add_argument("--plot-only", action="store_true", help="Redraw from the saved CSV")
     parser.add_argument("--output-dir", type=Path, default=Path(__file__).parent / "outputs")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    if args.plot_only:
+        with (args.output_dir / "supplement_examples_1_3.csv").open(newline="") as stream:
+            rows = [r | {"example": int(r["example"]), "steps": int(r["steps"]) if r["steps"] else None,
+                         "adjoint": r["adjoint"] == "True", "atol": float(r["atol"]) if r["atol"] else None,
+                         "total_nfe": int(r["total_nfe"]), "cpu_seconds": float(r["cpu_seconds"]),
+                         "gradient_rmse": float(r["gradient_rmse"])}
+                    for r in csv.DictReader(stream)]
+        plot_results(rows, args.output_dir)
+        return
+
     rows = []
-    steps_list = (16, 32, 64, 128)
-    configs = (("Euler BP", "euler", False, 256),
-               ("Milstein BP", "milstein", False, 64),
-               ("Milstein adjoint", "milstein", True, 64))
-    fig, axes = plt.subplots(2, 3, figsize=(13, 7.2), layout="constrained")
-    summary = {}
-    for row_idx, example in enumerate((1, 3)):
-        atols = (1e-2, 1e-3, 1e-4) if example == 1 else (1e-4, 1e-5, 1e-6)
-        for steps in steps_list:
+    for example, atols in TOLERANCES.items():
+        for steps in STEPS:
             for idx in range(args.fixed_seeds):
                 for adjoint in (False, True):
                     rows.append(solve(example, 5600 + idx, args.batch, args.dim,
                                       "milstein", adjoint, steps=steps) | {"study": "fixed"})
-        fixed = [r for r in rows if r["example"] == example and r["study"] == "fixed"]
-        for adjoint, label in ((False, "backprop"), (True, "adjoint")):
-            medians = [float(np.median([r["gradient_rmse"] ** 2 for r in fixed
-                                        if r["steps"] == s and r["adjoint"] == adjoint]))
-                       for s in steps_list]
-            axes[row_idx, 0].loglog(1 / np.array(steps_list), medians, "o-", label=label)
-            summary[f"example{example}_{label}_median_mse"] = medians
-        axes[row_idx, 0].set(xlabel="solver step", ylabel="median gradient MSE",
-                             title=f"Example {example}: fixed step")
-        axes[row_idx, 0].legend(fontsize=8)
         for atol in atols:
             for idx in range(args.adaptive_seeds):
                 rows.append(solve(example, 6600 + idx, args.batch, args.dim,
                                   "srk", True, atol=atol) | {"study": "adaptive"})
-        adaptive = [r for r in rows if r["example"] == example and r["study"] == "adaptive"]
-        for atol in atols:
-            subset = [r for r in adaptive if r["atol"] == atol]
-            axes[row_idx, 1].scatter([r["total_nfe"] for r in subset],
-                                      [r["gradient_rmse"] for r in subset], label=f"atol={atol:g}")
-        axes[row_idx, 1].set(xlabel="total forward + backward NFE", ylabel="gradient RMSE",
-                             title=f"Example {example}: adaptive SRK")
-        axes[row_idx, 1].set_yscale("log")
-        axes[row_idx, 1].legend(fontsize=8)
         # Warm up each solver before collecting process-time measurements.
-        for _, method, adjoint, steps in configs:
+        for _, method, adjoint, steps in EFFICIENCY_CONFIGS:
             solve(example, 7599, args.batch, args.dim, method, adjoint, steps=steps)
-        for label, method, adjoint, steps in configs:
-            measured = [solve(example, 7600 + idx, args.batch, args.dim,
+        for label, method, adjoint, steps in EFFICIENCY_CONFIGS:
+            rows.extend(solve(example, 7600 + idx, args.batch, args.dim,
                               method, adjoint, steps=steps) | {"study": "efficiency", "strategy": label}
-                        for idx in range(args.fixed_seeds)]
-            rows.extend(measured)
-            axes[row_idx, 2].scatter([r["cpu_seconds"] for r in measured],
-                                      [r["gradient_rmse"] for r in measured], label=label)
-            summary[f"example{example}_{label}_median_cpu_seconds"] = float(
-                np.median([r["cpu_seconds"] for r in measured]))
-        axes[row_idx, 2].set(xlabel="single-process CPU time (s)", ylabel="gradient RMSE",
-                             title=f"Example {example}: efficiency")
-        axes[row_idx, 2].set_yscale("log")
-        axes[row_idx, 2].legend(fontsize=8)
-    for ax in axes.flat:
-        ax.grid(alpha=0.25, which="both")
-    fig.suptitle("Appendix Figure 7 style: independent analytic-SDE study")
-    fig.savefig(args.output_dir / "supplement_figure7_style.png", dpi=180)
-    plt.close(fig)
+                        for idx in range(args.fixed_seeds))
+    summary = plot_results(rows, args.output_dir)
     fields = ["study", "example", "seed", "method", "adjoint", "steps", "atol",
               "forward_nfe", "total_nfe", "cpu_seconds", "gradient_rmse", "strategy"]
     with (args.output_dir / "supplement_examples_1_3.csv").open("w", newline="") as stream:

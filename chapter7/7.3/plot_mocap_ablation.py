@@ -38,9 +38,10 @@ def main() -> None:
     zero_mse = json.loads((ROOT / "fixedstd1_50" / "report.json").read_text())[
         "metrics"]["Xval"]["zero_baseline_mse"]
     ax.axhline(zero_mse, color="black", ls="--", lw=1, label="zero forecast")
-    ax.set(xlabel="training iteration", ylabel="validation MSE (original units)",
-           title="CMU mocap diagnostic: predict 47 future frames")
+    ax.set(xlabel="Training iteration", ylabel="Validation MSE (squared data units)",
+           title="CMU motion capture validation (47 forecast frames)")
     ax.set_ylim(bottom=0)
+    ax.grid(axis="y", alpha=0.2)
     ax.legend(fontsize=8)
     fig.savefig(ROOT / "mocap_ablation_50.png", dpi=180)
     plt.close(fig)

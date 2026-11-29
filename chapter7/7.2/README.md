@@ -27,6 +27,7 @@ python3 evaluate_synthetic.py lorenz --output-dir outputs/lorenz_context1
 python3 lorenz_mode_check.py
 ```
 
-The generated arrays and synthetic checkpoints are kept locally. To regenerate the combined preview and manifest as well, prepare the [Section 7.3 data](../7.3/README.md#data) and run the generator without the flag.
+The generated arrays and synthetic checkpoints are kept locally. `render_extended_lorenz.py`
+redraws both Lorenz figures from the saved checkpoint with fixed sampling seeds. To regenerate the combined preview and manifest as well, prepare the [Section 7.3 data](../7.3/README.md#data) and run the generator without the flag.
 
 [Chapter 7 overview](../README.md)

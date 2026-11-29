@@ -17,6 +17,7 @@ from scipy.stats import t as student_t
 import torch
 
 from diagnose_mocap import DiagnosticMocapSDE
+from plot_mocap_forecast import plot_forecast
 
 
 def main() -> None:
@@ -89,26 +90,22 @@ def main() -> None:
     }
     (run / f"test_ci_{args.drift}.json").write_text(json.dumps(result, indent=2) + "\n")
     chosen = np.argsort(train.std(axis=(0, 1)))[-3:][::-1]
-    fig, axes = plt.subplots(3, 1, figsize=(10, 7), sharex=True, layout="constrained")
-    for ax, coord in zip(axes, chosen):
-        ax.plot(truth[:, 0, coord], color="#243746", lw=1.3, label="observed")
-        ax.plot(pred[:, :, 0, coord].mean(axis=1), color="#dc6b30", lw=1.2,
-                label="mean forecast")
-        ax.axvline(2, color="#777777", ls=":", lw=1)
-        ax.set_ylabel(f"coordinate {coord + 1}")
-    axes[0].legend(loc="upper right", fontsize=8)
-    axes[-1].set_xlabel("frame")
-    fig.suptitle(f"CMU subject 35: {frames - 3} future frames, test MSE {mean:.3f}")
-    fig.savefig(run / f"mocap_prediction_{args.drift}.png", dpi=180)
-    plt.close(fig)
+    title = (f"CMU subject 35, {args.drift} drift, {frames - 3} forecast frames\n"
+             f"Test MSE {mean:.3f}")
+    plot_forecast(truth[:, 0], pred[:, :, 0, :].mean(axis=1), chosen, args.samples, title,
+                  run / f"mocap_prediction_{args.drift}.png")
+
     fig, ax = plt.subplots(figsize=(9, 4), layout="constrained")
-    ax.plot(np.arange(3, frames), mse_by_frame, lw=1.5, label="model")
-    ax.plot(np.arange(3, frames), (truth[3:] ** 2).mean(axis=(1, 2)),
-            lw=1, ls="--", label="zero forecast")
-    ax.set(xlabel="future frame", ylabel="MSE (original units)",
-           title=f"Prediction error by horizon: {args.drift} drift")
+    ax.plot(np.arange(3, frames), mse_by_frame, color="#0072b2", lw=1.5,
+            label="Latent SDE (mean across draws)")
+    ax.plot(np.arange(3, frames), (truth[3:] ** 2).mean(axis=(1, 2)), color="#bd520f",
+            lw=1.2, ls="--", label="Zero-forecast baseline")
+    ax.set(xlabel="Forecast frame index (zero-based)", ylabel="MSE (squared data units)",
+           title=f"Test forecast error by frame ({args.drift} drift)")
+    ax.set_xticks([3, *np.arange(50, frames - 15, 50), frames - 1])
+    ax.grid(axis="y", alpha=0.2)
     ax.legend()
-    fig.savefig(run / f"mocap_error_by_frame_{args.drift}.png", dpi=180)
+    fig.savefig(run / f"mocap_error_by_frame_{args.drift}.png", dpi=200)
     plt.close(fig)
     print(json.dumps(result, indent=2))
 

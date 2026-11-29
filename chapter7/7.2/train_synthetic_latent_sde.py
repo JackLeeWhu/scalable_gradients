@@ -16,6 +16,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
 import numpy as np
 import torch
 from torch import nn
@@ -149,27 +150,46 @@ def plot_gbm(model: LatentSDE, data: torch.Tensor, ts: torch.Tensor, output: Pat
 
 
 def plot_lorenz(model: LatentSDE, data: torch.Tensor, ts: torch.Tensor, output: Path):
-    fig = plt.figure(figsize=(13, 8), layout="constrained")
+    fig = plt.figure(figsize=(11, 8), layout="constrained")
     ax1 = fig.add_subplot(2, 2, 1, projection="3d")
     ax2 = fig.add_subplot(2, 2, 2, projection="3d")
     ax3 = fig.add_subplot(2, 2, 3, projection="3d")
     ax4 = fig.add_subplot(2, 2, 4)
-    for i in range(8):
-        x = data[i].cpu().numpy()
-        ax1.plot(*x.T, lw=1)
-    ax1.set_title("Training data")
+    training = data[:8].cpu().numpy()
+    for path in training:
+        ax1.plot(*path.T, lw=1)
+    ax1.set_title("(a) Generated training trajectories")
     one = data[0:1].permute(1, 0, 2).to(ts.device)
+    observed = one[:, 0].cpu().numpy()
     recon = model.posterior_samples(one, ts, repeats=32).mean(dim=1).cpu().numpy()
-    ax2.plot(*recon.T, label="reconstruction")
-    ax2.plot(*one[:, 0].cpu().numpy().T, "k--", alpha=0.6, label="data")
-    ax2.set_title("Posterior reconstruction")
+    ax2.plot(*recon.T, lw=1.6, label="Posterior mean")
+    ax2.plot(*observed.T, "k--", lw=1, label="Observed trajectory")
+    ax2.set_title("(b) Posterior reconstruction")
+    ax2.legend(loc="upper left", fontsize=8)
+
     prior, latent = model.prior_samples(ts, samples=8)
+    prior = prior.cpu().numpy()
     for i in range(8):
-        ax3.plot(*prior[:, i].cpu().numpy().T, lw=1)
+        ax3.plot(*prior[:, i].T, lw=1)
         ax4.plot(ts.cpu(), latent[:, i, 0].cpu(), lw=1)
-    ax3.set_title("Learned prior samples")
-    ax4.set(title="Prior latent coordinate 1", xlabel="time")
-    fig.savefig(output, dpi=170)
+    ax3.set_title("(c) Learned prior trajectories")
+    ax4.set(title="(d) Prior latent coordinate 1", xlabel="Time, $t$",
+            ylabel="First latent coordinate, $z_{t,1}$")
+    ax4.grid(True, alpha=0.23)
+
+    positions = np.concatenate((training.reshape(-1, 3), observed, recon, prior.reshape(-1, 3)))
+    lower, upper = positions.min(axis=0), positions.max(axis=0)
+    margin = 0.07 * (upper - lower)
+    for ax in (ax1, ax2, ax3):
+        ax.set(xlabel="$x$", ylabel="$y$", zlabel="$z$",
+               xlim=(lower[0] - margin[0], upper[0] + margin[0]),
+               ylim=(lower[1] - margin[1], upper[1] + margin[1]),
+               zlim=(lower[2] - margin[2], upper[2] + margin[2]))
+        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+            axis.set_major_locator(MaxNLocator(nbins=4))
+        ax.tick_params(labelsize=8, pad=0)
+    fig.suptitle("Lorenz latent SDE (observed coordinates standardized)")
+    fig.savefig(output, dpi=200)
     plt.close(fig)
 
 

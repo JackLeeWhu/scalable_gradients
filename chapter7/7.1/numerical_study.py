@@ -76,6 +76,36 @@ def run_one(n: int, seed: int, batch: int, dim: int, method: str) -> dict[str, f
     }
 
 
+def plot_results(rows, output_dir: Path) -> dict:
+    steps = np.asarray(list(dict.fromkeys(r["steps"] for r in rows)))
+    seed_count = sum(r["steps"] == steps[0] for r in rows)
+    method = rows[0]["method"]
+    summaries = {}
+    for label in ("backprop", "adjoint"):
+        errors = np.asarray([[r[f"{label}_rmse"] for r in rows if r["steps"] == n] for n in steps])
+        summaries[label] = {"median_rmse": np.median(errors, axis=1).tolist(),
+                            "median_mse": np.median(errors**2, axis=1).tolist()}
+    fig, axes = plt.subplots(1, 2, figsize=(11.6, 4.2), layout="constrained")
+    adjoint_errors = [[r["adjoint_rmse"]**2 for r in rows if r["steps"] == n] for n in steps]
+    axes[0].boxplot(adjoint_errors, tick_labels=[str(n) for n in steps], showfliers=False)
+    axes[0].set_yscale("log")
+    axes[0].set(xlabel="Number of solver steps", ylabel="Gradient MSE vs. analytic gradient",
+                title=f"(a) Adjoint error across {seed_count} Brownian seeds")
+    axes[0].grid(True, axis="y", which="both", alpha=0.3)
+    ax = axes[1]
+    for label, style in (("backprop", "o-"), ("adjoint", "s--")):
+        ax.loglog(1.0 / steps, summaries[label]["median_mse"], style, label=label)
+    ax.set(xlabel=r"Step size, $\Delta t$", ylabel="Median gradient MSE",
+           title=f"(b) Example 2 ({method.capitalize()})")
+    ax.set_xticks(1.0 / steps, labels=[f"1/{n}" for n in steps])
+    ax.tick_params(axis="x", which="minor", bottom=False, labelbottom=False)
+    ax.grid(True, which="major", alpha=0.3)
+    ax.legend()
+    fig.savefig(output_dir / "numerical_study.png", dpi=200)
+    plt.close(fig)
+    return summaries
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, nargs="+", default=[16, 32, 64, 128])
@@ -83,9 +113,18 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--dim", type=int, default=10)
     ap.add_argument("--method", choices=["euler", "milstein"], default="milstein")
+    ap.add_argument("--plot-only", action="store_true", help="Redraw from the saved CSV")
     ap.add_argument("--output-dir", type=Path, default=Path(__file__).parent / "outputs")
     args = ap.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    if args.plot_only:
+        with (args.output_dir / "numerical_study.csv").open(newline="") as stream:
+            rows = [{"steps": int(r["steps"]), "method": r["method"],
+                     "backprop_rmse": float(r["backprop_rmse"]),
+                     "adjoint_rmse": float(r["adjoint_rmse"])}
+                    for r in csv.DictReader(stream)]
+        plot_results(rows, args.output_dir)
+        return
     rows = []
     for n in args.steps:
         for s in range(args.seeds):
@@ -97,28 +136,7 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(rows)
 
-    steps = np.asarray(args.steps)
-    summaries = {}
-    for label in ("backprop", "adjoint"):
-        errors = np.asarray([[r[f"{label}_rmse"] for r in rows if r["steps"] == n] for n in steps])
-        summaries[label] = {"median_rmse": np.median(errors, axis=1).tolist(),
-                            "median_mse": np.median(errors**2, axis=1).tolist()}
-    fig, axes = plt.subplots(1, 2, figsize=(11.6, 4.2), layout="constrained")
-    adjoint_errors = [[r["adjoint_rmse"]**2 for r in rows if r["steps"] == n] for n in steps]
-    axes[0].boxplot(adjoint_errors, tick_labels=[str(n) for n in steps], showfliers=False)
-    axes[0].set_yscale("log")
-    axes[0].set(xlabel="number of solver steps", ylabel="gradient MSE versus analytic",
-                title=f"Adjoint errors over {args.seeds} Brownian seeds")
-    axes[0].grid(True, axis="y", which="both", alpha=0.3)
-    ax = axes[1]
-    for label, style in (("backprop", "o-"), ("adjoint", "s--")):
-        ax.loglog(1.0 / steps, summaries[label]["median_mse"], style, label=label)
-    ax.set(xlabel="solver step size", ylabel="median gradient MSE",
-           title=f"Example 2 ({args.method}, independent draws)")
-    ax.grid(True, which="both", alpha=0.3)
-    ax.legend()
-    fig.savefig(args.output_dir / "numerical_study.png", dpi=200)
-    plt.close(fig)
+    summaries = plot_results(rows, args.output_dir)
     (args.output_dir / "numerical_study_summary.json").write_text(
         json.dumps({"settings": vars(args) | {"output_dir": str(args.output_dir)},
                     "summaries": summaries}, indent=2) + "\n"

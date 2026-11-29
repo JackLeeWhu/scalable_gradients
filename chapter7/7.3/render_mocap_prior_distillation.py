@@ -21,14 +21,13 @@ def main() -> None:
     fig, (before_after, rollout) = plt.subplots(
         1, 2, figsize=(11, 4.2), layout="constrained",
         gridspec_kw={"width_ratios": [1, 2]})
-    before_after.bar(["Before", "Selected"],
-                     [rows[0]["validation_prior_mse"], report["best_validation_prior_mse"]],
-                     color=["#8a8e91", "#c55c2e"])
-    before_after.set(ylabel="297-frame validation MSE",
-                     title="Prior forecast improvement")
-    before_after.text(1, report["best_validation_prior_mse"] + 2,
-                      f'{report["best_validation_prior_mse"]:.2f}',
-                      ha="center", fontsize=9)
+    bars = before_after.bar(["Before fitting", "Selected checkpoint"],
+                            [rows[0]["validation_prior_mse"], report["best_validation_prior_mse"]],
+                            color=["#8a8e91", "#c55c2e"])
+    before_after.set(ylabel="Validation MSE (squared data units)",
+                     title="(a) 297-frame prior forecast")
+    before_after.bar_label(bars, fmt="%.2f", padding=3, fontsize=9)
+    before_after.margins(y=0.15)
     right = rollout.twinx()
     fit_rows = [row for row in rows if "drift_mse" in row]
     rollout.plot([row["step"] for row in fit_rows],
@@ -37,10 +36,15 @@ def main() -> None:
     right.plot([row["step"] for row in fit_rows],
                [row["drift_mse"] for row in fit_rows],
                "s--", color="#2b7184", label="Training drift MSE")
-    rollout.axvline(report["best_step"], color="#666666", linestyle=":", linewidth=1.2)
-    rollout.set(xlabel="Prior-fitting updates", ylabel="297-frame validation MSE",
-                title="Local fit versus long-horizon forecast", ylim=(12, 21))
-    right.set_ylabel("Training drift MSE")
+    rollout.axvline(report["best_step"], color="#666666", linestyle=":", linewidth=1.2,
+                   label=f'Selected update ({report["best_step"]})')
+    rollout.set(xlabel="Prior-fitting updates", title="(b) Training drift fit and validation rollout")
+    rollout.set_ylabel("Validation MSE (squared data units)", color="#a1431f")
+    right.set_ylabel("Training drift MSE (squared drift units)", color="#2b7184")
+    rollout.margins(y=0.30)
+    right.margins(y=0.18)
+    rollout.tick_params(axis="y", colors="#a1431f")
+    right.tick_params(axis="y", colors="#2b7184")
     handles_left, labels_left = rollout.get_legend_handles_labels()
     handles_right, labels_right = right.get_legend_handles_labels()
     rollout.legend(handles_left + handles_right, labels_left + labels_right,
