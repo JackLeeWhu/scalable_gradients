@@ -70,6 +70,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=int, default=5600)
     parser.add_argument("--output-dir", type=Path, default=Path(__file__).parent / "outputs")
+    parser.add_argument("--synthetic-only", action="store_true",
+                        help="Generate GBM and Lorenz arrays without the CMU data")
     args = parser.parse_args()
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
@@ -78,12 +80,15 @@ def main() -> None:
     lorenz_ts, lorenz_x = lorenz(args.seed + 1)
     np.savez_compressed(out / "gbm_1024.npz", ts=gbm_ts, x=gbm_x)
     np.savez_compressed(out / "lorenz_1024.npz", ts=lorenz_ts, x=lorenz_x)
+    if args.synthetic_only:
+        return
 
-    mocap_path = Path(__file__).parent / "data" / "mocap35.mat"
+    chapter_dir = Path(__file__).resolve().parents[1]
+    mocap_path = chapter_dir / "7.3" / "data" / "mocap35.mat"
     if not mocap_path.exists():
         raise FileNotFoundError(
-            f"Download mocap35.mat from the ODE2VAE data link in README.md "
-            f"and place it at {mocap_path}"
+            f"For the combined data preview, place the ODE2VAE file at {mocap_path}. "
+            f"See {chapter_dir / '7.3' / 'README.md'} for its source, or use --synthetic-only."
         )
     mocap = loadmat(mocap_path)
     sizes = {k: list(mocap[k].shape) for k in ("Xtr", "Xval", "Xtest")}
@@ -112,7 +117,8 @@ def main() -> None:
                    "sigma_rho_beta": [10, 28, 8 / 3], "diffusion": [0.15] * 3,
                    "observation_noise_std": 0.01, "solver": "Euler-Maruyama",
                    "internal_dt": 0.005},
-        "mocap": {"file": "data/mocap35.mat", "sha256": sha256(mocap_path),
+        "mocap": {"file": mocap_path.relative_to(chapter_dir).as_posix(),
+                  "sha256": sha256(mocap_path),
                   "source": "ODE2VAE authors' public Google Drive folder",
                   "source_file_id": "1adqzHEXaGDVObSKbJgT5HBdoZkeMZ8S3",
                   "shapes": sizes},

@@ -1,0 +1,13 @@
+/7.3/data/*.mat
+*.npz
+*checkpoint.pt
+**/outputs/*.log
+**/outputs/*_smoke/
+/7.3/outputs/mocap_full_smoke*/
+/7.3/outputs/mocap_full_kl0001_pilot/
+/7.3/outputs/mocap_diagnostics/*smoke*/
+/7.3/outputs/mocap_prediction.png
+/7.3/outputs/mocap_report.json
+/7.3/outputs/mocap_full_400/mocap_prediction.png
+__pycache__/
+*.pyc

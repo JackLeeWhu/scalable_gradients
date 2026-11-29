@@ -36,7 +36,7 @@
     "internal_dt": 0.005
   },
   "mocap": {
-    "file": "data/mocap35.mat",
+    "file": "7.3/data/mocap35.mat",
     "sha256": "105484f138487f10209cce883d26e2e030d10a6df6f10159f4e6e253f9b03b8d",
     "source": "ODE2VAE authors' public Google Drive folder",
     "source_file_id": "1adqzHEXaGDVObSKbJgT5HBdoZkeMZ8S3",
